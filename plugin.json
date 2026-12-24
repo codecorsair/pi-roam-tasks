@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "jbcode.tasks",
+  "version": "0.1.0",
+  "title": "Tasks",
+  "description": "Follow a live, persistent task plan beside the active chat.",
+  "requires": ["pi.harness", "pi.transcript"]
+}
