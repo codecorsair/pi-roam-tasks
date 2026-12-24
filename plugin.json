@@ -3,6 +3,6 @@
   "name": "jbcode.tasks",
   "version": "0.1.0",
   "title": "Tasks",
-  "description": "Follow a live, persistent task plan beside the active chat.",
+  "description": "Follow a live, persistent task plan from the chat composer.",
   "requires": ["pi.harness", "pi.transcript"]
 }

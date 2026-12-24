@@ -1,53 +1,44 @@
-import { Chip } from "@earendil-works/elanor-react";
-import { defineFacet, formatNumber, Translations } from "@earendil-works/pi-roam/v1";
+import { Chip, IconButton } from "@earendil-works/elanor-react";
+import { defineFacet, formatNumber, type SessionId, Translations } from "@earendil-works/pi-roam/v1";
 import {
   CheckIcon,
   CheckRow,
-  ErrorLine,
+  CloseIcon,
   ExpandMoreIcon,
+  Popover,
   TaskAltIcon,
   useHeld,
   useMessages,
+  usePopup,
   WarningIcon,
-  type SidePartToken,
 } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
-import {
-  composerPart,
-  SessionParts,
-  sidePart,
-  useSessionSide,
-  type ComposerButtonProps,
-  type SidePartProps,
-} from "@earendil-works/pi-roam/v1/web/transcript";
-import { useId, useMemo } from "react";
+import { composerPart, type ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
+import { useMemo } from "react";
 import { SessionTasks, TASKS_SWITCHES, tasksPlugin, TasksToolsKind } from "./contract.ts";
 import type { Status, Task } from "./model.ts";
 import styles from "./web.module.css";
 
-const TasksPane: SidePartToken<undefined> = { part: tasksPlugin.id("pane") };
 const READ_TASKS = ["tasks"] as const;
 
 const messages = tasksPlugin.messages({
   en: {
     title: "Tasks",
+    chipCount: (done: number, total: number) => `${formatNumber(done)}/${formatNumber(total)}`,
+    chipLabel: (done: number, total: number) => `Tasks: ${formatNumber(done)} of ${formatNumber(total)} complete`,
+    close: "Close Tasks",
     progress: "Task completion",
     completed: (done: number, total: number) => `${formatNumber(done)} of ${formatNumber(total)} complete`,
     activeCount: (count: number) => `${formatNumber(count)} in progress`,
     blockedCount: (count: number) => `${formatNumber(count)} blocked`,
-    loading: "Loading tasks…",
-    unavailable: "Tasks aren’t available in this session.",
-    loadFailed: (error: string) => `Couldn’t load tasks: ${error}`,
-    emptyTitle: "No tasks yet",
-    emptyHint: "Ask your agent to make a task plan for this session.",
     list: "Session task list",
     pending: "Pending",
     inProgress: "In progress",
     blocked: "Blocked",
     done: "Done",
     toolsTitle: "Task tools",
-    toolsNote: "Agents can track work in a shared task plan for the session. These switches control the agent tools, not the Tasks pane.",
-    toolsHidden: "Agents here and below get no task tools. Existing plans can still be viewed in the Tasks pane.",
+    toolsNote: "Agents can track work in a shared task plan for the session. These switches control the agent tools, not the progress chip.",
+    toolsHidden: "Agents here and below get no task tools. Existing plans can still be opened from the progress chip.",
     toolList: "List session tasks",
     toolAdd: "Add tasks to the plan",
     toolPatch: "Update tasks in the plan",
@@ -57,18 +48,7 @@ const messages = tasksPlugin.messages({
 
 export default defineFacet((_host, self) => {
   self.contribute(Translations, messages.translations);
-  self.contribute(SessionParts, [
-    sidePart({
-      token: TasksPane,
-      title: messages.message("title"),
-      icon: TaskAltIcon,
-      component: TasksPaneView,
-      placement: "beside",
-    }),
-  ]);
-  // The Coding app's own route doesn't draw SessionParts header items. Its composer shortcut (and the native + menu)
-  // use the same area opener, which presents the pane as a tab on phones and honors the person's arrangement.
-  composerPart(self, { slot: "below", part: tasksPlugin.id("shortcut"), component: TasksShortcut });
+  composerPart(self, { slot: "below", part: tasksPlugin.id("progress"), component: TasksChip });
   switchesPage(self, TasksToolsKind, {
     makeRow: CheckRow,
     title: messages.message("toolsTitle"),
@@ -96,52 +76,54 @@ function countDone(tasks: readonly Task[]) {
   return tasks.filter(({ status }) => status === "done").length;
 }
 
-function TasksShortcut({ where: { session } }: ComposerButtonProps) {
-  const side = useSessionSide();
-  const { t } = useMessages(messages);
-  if (session === undefined || side === undefined) return null;
-  return (
-    <Chip.Root
-      className={styles.shortcut}
-      data-tasks-shortcut=""
-      onClick={() => side.open(TasksPane)}
-      render={<button type="button" />}
-      variant="soft"
-    >
-      <Chip.Icon><TaskAltIcon /></Chip.Icon>
-      <Chip.Label>{t("title")}</Chip.Label>
-    </Chip.Root>
-  );
+function TasksChip({ where: { session } }: ComposerButtonProps) {
+  return session === undefined ? null : <SessionTasksChip key={session} session={session} />;
 }
 
-function TasksPaneView({ session }: SidePartProps<undefined>) {
-  const { t } = useMessages(messages);
+function SessionTasksChip({ session }: { readonly session: SessionId }) {
   const state = useHeld(SessionTasks, { session }, READ_TASKS);
-  const heading = useId();
   const tasks = state.kind === "ready" ? state.held.data.tasks : undefined;
-  const hasTasks = tasks !== undefined && tasks.length > 0;
+  return tasks === undefined || tasks.length === 0 ? null : <TasksPopover tasks={tasks} />;
+}
+
+function TasksPopover({ tasks }: { readonly tasks: readonly Task[] }) {
+  const { t } = useMessages(messages);
+  const popup = usePopup();
+  const done = countDone(tasks);
   return (
-    <section className={styles.pane} aria-labelledby={heading} data-tasks-pane="" data-state={state.kind}>
-      <header className={styles.header}>
-        <h2 className={styles.heading} id={heading}>{t("title")}</h2>
-        {hasTasks ? <TaskProgress tasks={tasks} /> : null}
-      </header>
-      {hasTasks ? (
-        <div className={styles.body} role="region" aria-label={t("list")} tabIndex={0}>
-          <TaskList tasks={tasks} />
-        </div>
-      ) : (
-        <div className={styles.body}>
-          {state.kind === "failed" ? <ErrorLine text={t("loadFailed", state.error)} /> : (
-            <div className={styles.message} role="status">
-              {state.kind === "loading" ? t("loading") : state.kind === "unavailable" ? state.why ?? t("unavailable") : (
-                <><strong>{t("emptyTitle")}</strong><p>{t("emptyHint")}</p></>
-              )}
+    <Popover.Root popup={popup}>
+      <Popover.Trigger
+        render={
+          <Chip.Root
+            className={styles.chip}
+            data-tasks-chip=""
+            render={<button type="button" aria-label={t("chipLabel", done, tasks.length)} />}
+            variant="soft"
+          />
+        }
+      >
+        <Chip.Icon><TaskAltIcon /></Chip.Icon>
+        <Chip.Label>{t("title")} {t("chipCount", done, tasks.length)}</Chip.Label>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner align="start" side="top" sideOffset={6}>
+          <Popover.Popup className={styles.popup} data-tasks-popup="">
+            <header className={styles.header}>
+              <div className={styles.titleRow}>
+                <Popover.Title className={styles.heading}>{t("title")}</Popover.Title>
+                <Popover.Close render={<IconButton aria-label={t("close")} density="compact" hierarchy="tertiary" />}>
+                  <CloseIcon />
+                </Popover.Close>
+              </div>
+              <TaskProgress tasks={tasks} />
+            </header>
+            <div className={styles.body} role="region" aria-label={t("list")} tabIndex={0}>
+              <TaskList tasks={tasks} />
             </div>
-          )}
-        </div>
-      )}
-    </section>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

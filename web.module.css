@@ -1,19 +1,29 @@
-/* The native pane scrolls; the progress stays in sight without a nested scroll area. */
-.pane {
-  min-inline-size: 0;
-  color: var(--semantic-color-text-primary);
+/* Overlay, not a layout split: keep it within the room measured by the positioner. */
+.popup {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  inline-size: 20rem;
+  max-inline-size: var(--available-width, calc(100vw - 1rem));
+  max-block-size: min(24rem, var(--available-height, 60dvh));
+  overflow: hidden;
   font: var(--semantic-typography-ui-secondary);
 }
 
 .header {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
+  flex: none;
   display: grid;
   gap: 0.5rem;
-  padding: 0.625rem 0.5rem;
+  padding: 0.625rem 0.75rem;
   border-block-end: 1px solid var(--semantic-color-border-secondary);
-  background: var(--semantic-color-background-canvas);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .heading {
@@ -69,7 +79,10 @@
 }
 
 .body {
+  min-block-size: 0;
   min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 0.5rem;
   overflow-wrap: anywhere;
 }
@@ -235,24 +248,8 @@
   user-select: text;
 }
 
-.message {
-  display: grid;
-  gap: 0.25rem;
-  padding-block: 0.5rem;
-  color: var(--semantic-color-text-secondary);
-}
-
-.message strong {
-  color: var(--semantic-color-text-primary);
-  font-weight: 650;
-}
-
-.message p {
-  margin: 0;
-}
-
 @media (pointer: coarse) {
-  .shortcut[data-variant] {
+  .chip[data-variant] {
     min-block-size: 2.75rem;
   }
 

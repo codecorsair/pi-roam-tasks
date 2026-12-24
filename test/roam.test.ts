@@ -38,8 +38,10 @@ test("Roam tools publish a private session plan atomically and preserve it acros
         return await ${ns}patch({ tasks: [{ id: 1, status: "done" }, { id: 3, status: "done" }] });
       `),
       "Finished checks.",
-      script(`return await ${ns}remove({ ids: [1], reason: "Discard the obsolete release branch" });`),
-      "Removed branch.",
+      script(`return await ${ns}remove({ ids: [1, 2], reason: "Discard the obsolete release plan" });`),
+      "Removed plan.",
+      script(`return await ${ns}add({ tasks: [{ title: "Follow up" }] });`),
+      "Added follow-up.",
     ] }, ctx);
     const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
     const create = (name: string) => server.host.root(async (call) => sessionOf((await makeWorkspace(
@@ -53,14 +55,14 @@ test("Roam tools publish a private session plan atomically and preserve it acros
       const client = await server.client(who, ctx);
       return client.hold(SessionTasks, { session: id }, ctx, { follow: ["tasks"] });
     };
-    const send = (requestId: "roots" | "finish" | "remove") => server.host.root(async (call) => {
+    const send = (requestId: "roots" | "finish" | "remove" | "followup") => server.host.root(async (call) => {
       const control = await call.get(SessionControl, { session });
       await control.send({ requestId, text: requestId, author: { kind: "person", person: by.person, name: by.name } }, call);
       const deadline = Date.now() + 12_000;
       while (Date.now() < deadline) {
         const answer = await control.answer({}, call);
         if (answer.state === "idle" &&
-          answer.answers.at(-1)?.text === ({ roots: "Added roots.", finish: "Finished checks.", remove: "Removed branch." })[requestId]) return;
+          answer.answers.at(-1)?.text === ({ roots: "Added roots.", finish: "Finished checks.", remove: "Removed plan.", followup: "Added follow-up." })[requestId]) return;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
       assert.fail(`No completed answer for ${requestId}: ${JSON.stringify(await control.answer({}, call))}`);
@@ -76,47 +78,59 @@ test("Roam tools publish a private session plan atomically and preserve it acros
     deny.release();
 
     const path = `/w/${pi}/${session}?app=pi.coding.app`;
+    const chip = "[data-tasks-chip]";
+    const popup = "[data-tasks-popup]";
+    const composerWidth = "document.querySelector('[contenteditable=true]')?.getBoundingClientRect().width";
     if (page) {
       await page.open(path);
-      await page.browser.click("[data-tasks-shortcut]");
-      await page.browser.wait("Boolean(document.querySelector('[data-tasks-pane]')?.textContent.includes('No tasks yet'))");
+      await page.browser.wait(`Boolean(${composerWidth})`);
+      assert.equal(await page.browser.evaluate(`document.querySelector('${chip}, ${popup}, [data-tasks-shortcut]')`), null);
     }
     await send("roots");
     await until(plan.tasks!, (tasks) => tasks.length === 2, ctx);
     assert.deepEqual(plan.tasks?.value.map(({ id, status }) => [id, status]), [[1, "in-progress"], [2, "pending"]]);
     if (page) {
-      await page.browser.wait("Boolean(document.querySelector('[data-task-id=\"1\"] [data-task-status=in-progress]'))");
-      assert.equal(await page.browser.evaluate(`(() => {
-        const chat = document.querySelector('[contenteditable=true]')?.getBoundingClientRect();
-        const pane = document.querySelector('[data-tasks-pane]')?.getBoundingClientRect();
-        return !!chat?.width && !!pane?.width && chat.right <= pane.left;
-      })()`), true, "Tasks and the composer sit side by side on desktop");
+      await page.browser.wait(`document.querySelector('${chip}')?.textContent.includes('0/2')`);
+      const width = await page.browser.evaluate(composerWidth);
+      await page.browser.click(chip);
+      await page.browser.wait(`Boolean(document.querySelector('${popup} [data-task-id="1"] [data-task-status=in-progress]'))`);
+      assert.equal(await page.browser.evaluate(composerWidth), width, "Opening Tasks does not resize the desktop composer");
     }
     await send("finish");
     await until(plan.tasks!, (tasks) => tasks[2]?.status === "done", ctx);
     assert.deepEqual(plan.tasks?.value.map(({ id, parentId, status }) => [id, parentId, status]),
       [[1, null, "done"], [2, null, "pending"], [3, 1, "done"]]);
     if (page) {
-      await page.browser.wait(`Boolean(document.querySelector('[data-task-id="1"] [data-task-id="3"] [data-task-status=done]'))`);
-      await page.browser.click('[data-task-id="2"] summary');
-      assert.equal(await page.browser.evaluate(`document.querySelector('[data-task-id="2"] details').open`), true);
+      await page.browser.wait(`Boolean(document.querySelector('${popup} [data-task-id="1"] [data-task-id="3"] [data-task-status=done]'))`);
+      await page.browser.wait(`document.querySelector('${chip}')?.textContent.includes('2/3')`);
+      await page.browser.click(`${popup} [data-task-id="2"] summary`);
+      assert.equal(await page.browser.evaluate(`document.querySelector('${popup} [data-task-id="2"] details').open`), true);
+      await page.browser.escape();
+      await page.browser.wait(`document.querySelector('${popup}') === null && document.activeElement === document.querySelector('${chip}')`);
       await page.browser.size(PHONE);
-      const close = 'button[aria-label="Close Tasks"]';
-      await page.browser.click(close);
-      await page.browser.click("[data-tasks-shortcut]");
-      await page.browser.wait(`(() => {
-        const pane = document.querySelector('[data-tasks-pane]')?.getBoundingClientRect();
-        const chat = document.querySelector('[contenteditable=true]')?.getBoundingClientRect();
-        return !!pane && pane.width >= innerWidth * 0.8 && !chat?.width;
-      })()`);
-      await page.browser.wait(`Boolean(document.querySelector('[data-task-id="2"]'))`);
-      await page.browser.click(close);
-      await page.browser.wait(`Boolean(document.querySelector('[data-tasks-shortcut]')?.getBoundingClientRect().width)`);
-      assert.deepEqual(page.browser.errors, []);
+      await page.browser.wait("document.querySelector('[data-coding-app=phone]') !== null");
+      const phoneWidth = await page.browser.evaluate(composerWidth);
+      assert.ok(typeof phoneWidth === "number" && phoneWidth > 0);
+      await page.browser.click(chip);
+      await page.browser.wait(`Boolean(document.querySelector('${popup} [data-task-id="2"]'))`);
+      assert.equal(await page.browser.evaluate(composerWidth), phoneWidth, "Opening Tasks does not resize the phone composer");
+      assert.equal(await page.browser.evaluate(`(() => {
+        const box = document.querySelector('${popup}').getBoundingClientRect();
+        return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight;
+      })()`), true, "The phone popover fits in the viewport");
+      await page.browser.click(`${popup} button[aria-label="Close Tasks"]`);
+      await page.browser.wait(`document.querySelector('${popup}') === null`);
+      await page.browser.click(chip);
+      await page.browser.wait(`Boolean(document.querySelector('${popup}'))`);
     }
     await send("remove");
-    await until(plan.tasks!, (tasks) => tasks.length === 1, ctx);
-    assert.equal(plan.tasks?.value[0]?.id, 2);
+    await until(plan.tasks!, (tasks) => tasks.length === 0, ctx);
+    if (page) {
+      await page.browser.wait(`document.querySelector('${chip}, ${popup}') === null`);
+      assert.deepEqual(page.browser.errors, []);
+    }
+    await send("followup");
+    await until(plan.tasks!, (tasks) => tasks[0]?.id === 4, ctx);
     plan.release();
 
     const empty = await attach(other, by);
@@ -128,7 +142,7 @@ test("Roam tools publish a private session plan atomically and preserve it acros
     server = await server.restart(ctx);
     const reopened = await attach(session);
     await until(reopened.state, ({ kind }) => kind === "live", ctx);
-    assert.deepEqual(reopened.tasks?.value.map(({ id, title, status }) => [id, title, status]), [[2, "Write notes", "pending"]]);
+    assert.deepEqual(reopened.tasks?.value.map(({ id, title, status }) => [id, title, status]), [[4, "Follow up", "pending"]]);
     reopened.release();
   } finally {
     try {

@@ -1,8 +1,8 @@
 # Tasks
 
-Keep the plan for the active chat where you can see it. Click **Tasks** under the composer (or pick **Tasks** from the session’s **+** menu). On desktop it opens beside the chat; on a phone it opens as a tab, without narrowing the chat. Use Roam’s tab controls to switch back to **Chat** or close **Tasks**. Closing the pane does not clear the plan.
+When your session has tasks, a **Tasks** chip below the composer shows how many are complete. Click or tap it to open the plan over the chat. The chip does not appear when the list is empty, and opening the popover never adds a split or tab. Close it to return to the chat without clearing the plan.
 
-Ask the agent to make a task plan and keep it up to date as it works. For example: “Track the release checks in Tasks. Mark anything waiting on someone else as blocked.” The pane shows completion, nested tasks, and the current status of each task. Click a task with a disclosure arrow to see its details. The pane is read-only; tell the agent what you want changed.
+Ask the agent to make a task plan and keep it up to date as it works. For example: “Track the release checks in Tasks. Mark anything waiting on someone else as blocked.” The popover shows progress, nested tasks and their statuses. Expand a task with a disclosure arrow to see its details. The popover is read-only and is available where Roam shows a message composer for the session.
 
 ## Setup
 
