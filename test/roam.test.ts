@@ -105,6 +105,22 @@ test("Roam tools publish a private session plan atomically and preserve it acros
       await page.browser.wait(`document.querySelector('${chip}')?.textContent.includes('2/3')`);
       await page.browser.click(`${popup} [data-task-id="2"] summary`);
       assert.equal(await page.browser.evaluate(`document.querySelector('${popup} [data-task-id="2"] details').open`), true);
+      await page.browser.settled(popup);
+      await page.browser.settled(`${popup} [data-task-id="2"] summary + div`);
+      const { x, end, y } = await page.browser.evaluate<{ x: number; end: number; y: number }>(`(() => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector('${popup} [data-task-id="2"] summary + div'));
+        const text = range.getBoundingClientRect();
+        return { x: text.left + 1, end: text.right - 1, y: (text.top + text.bottom) / 2 };
+      })()`);
+      await page.browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await page.browser.call("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+      for (const fraction of [0.25, 0.5, 0.75, 1]) {
+        await page.browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + (end - x) * fraction, y, button: "left", buttons: 1, clickCount: 1 });
+      }
+      await page.browser.call("Input.dispatchMouseEvent", { type: "mouseReleased", x: end, y, button: "left", buttons: 0, clickCount: 1 });
+      assert.match(await page.browser.evaluate<string>("getSelection().toString()"), /release decision/,
+        "Task details can be selected in the popover");
       await page.browser.escape();
       await page.browser.wait(`document.querySelector('${popup}') === null && document.activeElement === document.querySelector('${chip}')`);
       await page.browser.size(PHONE);

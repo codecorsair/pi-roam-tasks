@@ -107,7 +107,12 @@ function TasksPopover({ tasks }: { readonly tasks: readonly Task[] }) {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="start" side="top" sideOffset={6}>
-          <Popover.Popup className={styles.popup} data-tasks-popup="">
+          <Popover.Popup
+            className={styles.popup}
+            data-tasks-popup=""
+            // Do not let the composer's focus-preserving handler cancel selection inside the portaled list.
+            onMouseDown={(event) => event.stopPropagation()}
+          >
             <header className={styles.header}>
               <div className={styles.titleRow}>
                 <Popover.Title className={styles.heading}>{t("title")}</Popover.Title>
