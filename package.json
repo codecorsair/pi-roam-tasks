@@ -1,9 +1,34 @@
 {
   "name": "@jbcode/pi-roam-tasks",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "peerDependencies": {
     "@earendil-works/pi-roam": "^1.10.0"
+  },
+  "description": "Pi Roam plugin: follow a persistent task plan from the composer.",
+  "license": "MIT",
+  "keywords": [
+    "pi-roam-plugin"
+  ],
+  "files": [
+    "plugin.json",
+    "plugin.ts",
+    "contract.ts",
+    "model.ts",
+    "server.ts",
+    "web.module.css",
+    "web.tsx",
+    "worker.ts",
+    "README.md",
+    "LICENSE",
+    "media/tasks.png"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codecorsair/pi-roam-releases.git"
   }
 }

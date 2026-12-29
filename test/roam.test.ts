@@ -107,6 +107,7 @@ test("Roam tools publish a private session plan atomically and preserve it acros
       assert.equal(await page.browser.evaluate(`document.querySelector('${popup} [data-task-id="2"] details').open`), true);
       await page.browser.settled(popup);
       await page.browser.settled(`${popup} [data-task-id="2"] summary + div`);
+      if (process.env.TASKS_SHOT) await page.browser.screenshot(process.env.TASKS_SHOT);
       const { x, end, y } = await page.browser.evaluate<{ x: number; end: number; y: number }>(`(() => {
         const range = document.createRange();
         range.selectNodeContents(document.querySelector('${popup} [data-task-id="2"] summary + div'));
