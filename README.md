@@ -2,11 +2,13 @@
 
 Give your agent a durable checklist and see its progress without leaving the chat. The **Tasks** chip below the composer shows how many items are complete. Open it to see the plan, including nested work, blocked items, and details.
 
-![The Tasks popover above the composer showing a completed release check, a nested CI task, and an expanded pending item](https://cdn.jsdelivr.net/npm/@jbcode/pi-roam-tasks@0.1.0/media/tasks.png)
+![The Tasks popover above the composer showing a completed release check, a nested CI task, and an expanded pending item](https://cdn.jsdelivr.net/npm/@jbcode/pi-roam-tasks@0.1.1/media/tasks.png)
 
 ## Install
 
 Requires Pi Roam 1.10 or later in the 1.x series. On the Roam host:
+
+Tested with Pi Roam hosts on Linux, macOS (Apple silicon) and Windows. Pi Roam’s own Windows support is still in progress.
 
 ```sh
 pi-roam plugin install npm:@jbcode/pi-roam-tasks
